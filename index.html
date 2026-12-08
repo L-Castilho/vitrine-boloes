@@ -246,6 +246,33 @@
     .destaque .dica-foto { font-size: 0.85rem; color: #5b6673; text-align: center; margin-bottom: 12px; }
     .lista-destaques .vazio { grid-column: 1 / -1; text-align: center; padding: 16px; font-size: 1.1rem; }
 
+    /* ----- Mega da Virada (área especial, dourada) ----- */
+    section.virada {
+      position: relative;
+      background: linear-gradient(180deg, #fffaf0 0%, #ffffff 65%);
+      border: 1px solid #e6c875;
+      box-shadow: 0 8px 28px rgba(184, 134, 11, 0.14);
+      padding-top: 26px;
+    }
+    section.virada::before {
+      content: "";
+      position: absolute; left: 28px; right: 28px; top: -1px; height: 4px;
+      border-radius: 0 0 4px 4px;
+      background: linear-gradient(90deg, #b8860b, #f5d76e 50%, #b8860b);
+    }
+    .virada-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+    section.virada h2 { color: #7a5a00; margin: 0; }
+    .selo-virada {
+      background: linear-gradient(135deg, #d4a017, #f5d76e 50%, #d4a017);
+      color: #4a3500; font-weight: bold; font-size: 0.72rem; letter-spacing: 0.09em;
+      text-transform: uppercase; padding: 5px 11px; border-radius: 999px;
+    }
+    .virada-sub { color: #6b5a2e; margin: 0 0 16px; font-size: 0.98rem; }
+    .virada .destaque { border: 2px solid #ecd9a0; background: #fff; }
+    .virada .destaque .jogo { color: #8a6500; }
+    .virada .destaque .valor { color: #5a4200; }
+    .virada .destaque .foto { border: 2px solid #ecd9a0; }
+
     /* ----- Foto ampliada ----- */
     .modal-foto { max-width: 900px; max-height: 94vh; overflow-y: auto; padding: 16px; }
     .modal-foto { width: auto; }
@@ -314,7 +341,16 @@
       </ol>
     </section>
 
-    <section>
+    <section class="virada" id="secao-virada" hidden>
+      <div class="virada-topo">
+        <h2>Mega da Virada</h2>
+        <span class="selo-virada">Especial · Sorteio 31/12</span>
+      </div>
+      <p class="virada-sub">Bolões da Mega da Virada: concorra ao maior prêmio do ano.</p>
+      <div class="lista-destaques" id="destaques-virada"></div>
+    </section>
+
+    <section id="secao-comuns">
       <h2>Bolões disponíveis</h2>
       <div class="lista-destaques" id="destaques"></div>
       <p class="atualizado" id="atualizado"></p>
@@ -515,6 +551,9 @@
     // BOLÕES: lidos da planilha do Google (ou da lista BOLOES, se não houver planilha)
     // ===================================================================
     const areaDestaques = document.getElementById("destaques");
+    const areaVirada = document.getElementById("destaques-virada");
+    const secaoVirada = document.getElementById("secao-virada");
+    const secaoComuns = document.getElementById("secao-comuns");
     const textoAtualizado = document.getElementById("atualizado");
     const TEXTO_BASE_VALORES =
       "O valor total já inclui a tarifa de serviço da CAIXA, cobrada sobre o valor da cota. " +
@@ -776,17 +815,28 @@
       areaDestaques.appendChild(p);
       assinaturaMostrada = null;
     }
+    // Bolão da Mega da Virada: a palavra "virada" aparece no jogo ou na descrição (sem diferenciar maiúsculas/acentos)
+    function ehVirada(b) {
+      return semAcento(String(b.jogo || "") + " " + String(b.texto || "")).toLowerCase().indexOf("virada") >= 0;
+    }
     function mostrarBoloes(lista) {
       const visiveis = lista.filter(function (b) { return estaDisponivel(b.disponivel) && !jaEncerrou(b); });
       const assinatura = JSON.stringify(visiveis);
       if (assinatura === assinaturaMostrada) return;      // nada mudou: não redesenha
       assinaturaMostrada = assinatura;
+      const virada = visiveis.filter(ehVirada);
+      const comuns = visiveis.filter(function (b) { return !ehVirada(b); });
       areaDestaques.textContent = "";
+      areaVirada.textContent = "";
+      secaoVirada.hidden = !virada.length;
+      secaoComuns.hidden = false;
+      virada.forEach(function (item) { areaVirada.appendChild(criarCartao(item)); });
       if (!visiveis.length) {
         mostrarMensagem("No momento não há bolões listados aqui. Fale com a gente pelo WhatsApp!");
         return;
       }
-      visiveis.forEach(function (item) { areaDestaques.appendChild(criarCartao(item)); });
+      if (!comuns.length) { secaoComuns.hidden = true; return; }   // só há Mega da Virada: esconde a outra área
+      comuns.forEach(function (item) { areaDestaques.appendChild(criarCartao(item)); });
     }
 
     // Guarda a última lista que carregou (se a internet cair, o tablet continua mostrando)
