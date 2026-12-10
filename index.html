@@ -273,6 +273,29 @@
     .virada .destaque .valor { color: #5a4200; }
     .virada .destaque .foto { border: 2px solid #ecd9a0; }
 
+    /* ----- Passo a passo: comprar direto na Caixa ----- */
+    section.caixa { padding: 28px 24px; }
+    .caixa-eyebrow { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cor-destaque); font-weight: bold; margin-bottom: 6px; }
+    section.caixa h2 { margin-bottom: 6px; }
+    .caixa-sub { color: #52606d; margin: 0 0 18px; }
+    .codigo-loja { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: #eef4fb; border: 1px dashed #9db9d8; border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; }
+    .codigo-loja span { color: #52606d; font-size: 0.95rem; }
+    .codigo-loja strong { font-size: 1.6rem; letter-spacing: 0.08em; color: var(--cor-principal); }
+    .codigo-loja button { margin-left: auto; border: 0; background: var(--cor-principal); color: #fff; font-weight: bold; padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 0.95rem; }
+    .abas-caixa { display: inline-flex; background: #eef1f5; border-radius: 999px; padding: 4px; margin-bottom: 18px; }
+    .abas-caixa button { border: 0; background: transparent; padding: 9px 20px; border-radius: 999px; font-weight: bold; color: #52606d; cursor: pointer; font-size: 0.98rem; }
+    .abas-caixa button[aria-selected="true"] { background: #fff; color: var(--cor-principal); box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    ol.passos-caixa { list-style: none; padding: 0; margin: 0 0 20px; counter-reset: passo; }
+    ol.passos-caixa li { position: relative; counter-increment: passo; padding: 2px 0 18px 52px; min-height: 58px; line-height: 1.45; }
+    ol.passos-caixa li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--cor-principal); color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+    ol.passos-caixa li::after { content: ""; position: absolute; left: 17px; top: 40px; bottom: 4px; width: 2px; background: #d5e1ef; }
+    ol.passos-caixa li:last-child { padding-bottom: 2px; }
+    ol.passos-caixa li:last-child::after { display: none; }
+    ol.passos-caixa b { color: var(--cor-principal); }
+    .btn-caixa { display: inline-block; padding: 12px 22px; background: var(--cor-principal); color: #fff; text-decoration: none; font-weight: bold; border-radius: 999px; }
+    .btn-caixa[hidden] { display: none; }
+    .nota-caixa { margin-top: 14px; font-size: 0.88rem; color: #6b7785; }
+
     /* ----- Foto ampliada ----- */
     .modal-foto { max-width: 900px; max-height: 94vh; overflow-y: auto; padding: 16px; }
     .modal-foto { width: auto; }
@@ -354,6 +377,43 @@
       <h2>Bolões disponíveis</h2>
       <div class="lista-destaques" id="destaques"></div>
       <p class="atualizado" id="atualizado"></p>
+    </section>
+
+    <section class="caixa" id="secao-caixa">
+      <div class="caixa-eyebrow">Compra direta na Caixa</div>
+      <h2>Prefere comprar pelo app ou site da Caixa?</h2>
+      <p class="caixa-sub">Veja todos os bolões da nossa loja no marketplace oficial das Loterias CAIXA.</p>
+
+      <div class="codigo-loja">
+        <span>Código da nossa loja</span>
+        <strong id="codigo-loja-txt">007273</strong>
+        <button type="button" id="btn-copiar-codigo">Copiar código</button>
+      </div>
+
+      <div class="abas-caixa" role="tablist">
+        <button type="button" role="tab" id="aba-app" aria-selected="true">Pelo app</button>
+        <button type="button" role="tab" id="aba-site" aria-selected="false">Pelo site</button>
+      </div>
+
+      <ol class="passos-caixa" id="passos-app">
+        <li>Abra o app <b>Loterias CAIXA</b> e faça o <b>login</b>.</li>
+        <li>Toque em <b>“Compre seu bolão”</b>.</li>
+        <li>Toque no símbolo do <b>funil</b> (filtro).</li>
+        <li>Em <b>Lotéricas</b>, digite <b>Terraço Loterias</b> ou o código <b>007273</b>.</li>
+        <li>Toque em <b>Aplicar</b>.</li>
+        <li>Escolha o seu bolão e <b>finalize a compra</b>.</li>
+      </ol>
+
+      <ol class="passos-caixa" id="passos-site" hidden>
+        <li>Acesse <b>loteriasonline.caixa.gov.br</b> e faça o <b>login</b>.</li>
+        <li>Clique em <b>“Compre seu bolão”</b>.</li>
+        <li>Em <b>Lotéricas</b>, digite <b>Terraço Loterias</b> ou o código <b>007273</b>.</li>
+        <li>Clique em <b>Aplicar</b>.</li>
+        <li>Escolha o seu bolão e <b>finalize a compra</b>.</li>
+      </ol>
+
+      <a class="btn-caixa" id="btn-abrir-caixa" href="https://www.loteriasonline.caixa.gov.br/" target="_blank" rel="noopener">Abrir o site da Caixa</a>
+      <p class="nota-caixa">A compra é feita no ambiente oficial da Caixa. Prefere ajuda? Chame a gente no WhatsApp.</p>
     </section>
 
     <div class="modal" id="modal-foto" hidden>
@@ -950,6 +1010,37 @@
     }
     atualizarAviso();
     setInterval(atualizarAviso, 60000); // confere a cada minuto (o tablet fica ligado o dia todo)
+  
+    // ----- Passo a passo da Caixa: abas, copiar código -----
+    (function () {
+      const abaApp = document.getElementById("aba-app");
+      const abaSite = document.getElementById("aba-site");
+      const listaApp = document.getElementById("passos-app");
+      const listaSite = document.getElementById("passos-site");
+      function mostrarAba(app) {
+        abaApp.setAttribute("aria-selected", app ? "true" : "false");
+        abaSite.setAttribute("aria-selected", app ? "false" : "true");
+        listaApp.hidden = !app;
+        listaSite.hidden = app;
+      }
+      abaApp.addEventListener("click", function () { mostrarAba(true); });
+      abaSite.addEventListener("click", function () { mostrarAba(false); });
+      const btnCopiar = document.getElementById("btn-copiar-codigo");
+      btnCopiar.addEventListener("click", function () {
+        const codigo = document.getElementById("codigo-loja-txt").textContent;
+        function feito() { btnCopiar.textContent = "Copiado!"; setTimeout(function () { btnCopiar.textContent = "Copiar código"; }, 2000); }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(codigo).then(feito, function () {}); return; }
+        } catch (e) {}
+        const t = document.createElement("textarea"); t.value = codigo; document.body.appendChild(t); t.select();
+        try { document.execCommand("copy"); feito(); } catch (e) {}
+        document.body.removeChild(t);
+      });
+      if (MODO_TABLET) {                     // no tablet o botão não aparece, para não tirar a página do ar
+        document.getElementById("btn-abrir-caixa").hidden = true;
+        btnCopiar.hidden = true;
+      }
+    })();
   </script>
 </body>
 </html>
