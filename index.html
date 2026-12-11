@@ -85,6 +85,27 @@
       font-size: 1.5rem;
     }
 
+    /* ----- Aviso de maioridade (18+) ----- */
+    .idade { position: fixed; inset: 0; z-index: 100; background: rgba(8, 20, 38, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .idade[hidden] { display: none; }
+    .idade-caixa { background: #fff; border-radius: 20px; padding: 32px 28px 28px; max-width: 480px; width: 100%;
+      text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+    .idade-selo { width: 96px; height: 96px; margin: 0 auto 16px; border-radius: 50%;
+      border: 5px solid var(--cor-principal); color: var(--cor-principal);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+    .idade-selo b { font-size: 2.2rem; }
+    .idade-selo span { font-size: .62rem; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; margin-top: 4px; }
+    .idade-caixa h2 { color: var(--cor-principal); font-size: 1.45rem; line-height: 1.3; margin-bottom: 12px; }
+    .idade-caixa p { font-size: 1rem; margin-bottom: 8px; }
+    .idade-pergunta { font-size: .95rem; color: #555; margin: 14px 0 18px; }
+    .idade-botoes { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .idade-sim { background: var(--cor-destaque); color: #fff; border: 0; border-radius: 10px;
+      font-size: 1.05rem; font-weight: bold; padding: 14px 24px; cursor: pointer; }
+    .idade-nao { background: #fff; color: var(--cor-destaque); border: 2px solid var(--cor-destaque); border-radius: 10px;
+      font-size: 1.05rem; font-weight: bold; padding: 12px 24px; cursor: pointer; }
+    .idade-sim:focus-visible, .idade-nao:focus-visible { outline: 3px solid var(--cor-principal); outline-offset: 2px; }
+
     /* ----- Janela do QR code (modo tablet) ----- */
     .modal {
       position: fixed;
@@ -337,6 +358,28 @@
   </style>
 </head>
 <body>
+  <div class="idade" id="idade" role="dialog" aria-modal="true" aria-labelledby="idade-titulo" hidden>
+    <div class="idade-caixa">
+      <div class="idade-selo" aria-hidden="true"><b>18+</b><span>Só maiores</span></div>
+      <div id="idade-pergunta-tela">
+        <h2 id="idade-titulo">Apostar é proibido para menores de 18 anos.</h2>
+        <p>Ao continuar, você declara ter idade legal para participar de jogos lotéricos.</p>
+        <p class="idade-pergunta">Você tem 18 anos ou mais?</p>
+        <div class="idade-botoes">
+          <button type="button" class="idade-sim" id="idade-sim">Sim, tenho 18 anos ou mais</button>
+          <button type="button" class="idade-nao" id="idade-nao">Não</button>
+        </div>
+      </div>
+      <div id="idade-negada-tela" hidden>
+        <h2>Este site é apenas para maiores de 18 anos.</h2>
+        <p>Obrigado pela visita. Volte quando tiver a idade mínima.</p>
+        <div class="idade-botoes" style="margin-top:16px">
+          <button type="button" class="idade-nao" id="idade-voltar">Voltar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="pagina">
 
     <header>
@@ -1040,6 +1083,41 @@
         document.getElementById("btn-abrir-caixa").hidden = true;
         btnCopiar.hidden = true;
       }
+    })();
+
+    // ----- Aviso de maioridade (18+) -----
+    // Aparece ao abrir o site. "Sim" guarda a resposta neste aparelho por 30 dias.
+    // No modo tablet a resposta NÃO é guardada: cada pessoa que chega confirma de novo.
+    (function () {
+      const KEY = "terraco_maior18", DIAS = 30;
+      const box = document.getElementById("idade");
+      const pagina = document.querySelector(".pagina");
+      let ok = false;
+      if (!MODO_TABLET) {
+        try {
+          const t = Number(localStorage.getItem(KEY));
+          ok = t > 0 && (Date.now() - t) < DIAS * 86400000;
+        } catch (e) {}
+      }
+      if (ok) return;
+      const sim = document.getElementById("idade-sim");
+      const tela1 = document.getElementById("idade-pergunta-tela");
+      const tela2 = document.getElementById("idade-negada-tela");
+      function travar(on) {
+        if (on) { pagina.setAttribute("inert", ""); pagina.setAttribute("aria-hidden", "true"); document.body.style.overflow = "hidden"; }
+        else { pagina.removeAttribute("inert"); pagina.removeAttribute("aria-hidden"); document.body.style.overflow = ""; }
+      }
+      box.hidden = false; travar(true); sim.focus();
+      sim.addEventListener("click", function () {
+        if (!MODO_TABLET) { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} }
+        box.hidden = true; travar(false);
+      });
+      document.getElementById("idade-nao").addEventListener("click", function () {
+        tela1.hidden = true; tela2.hidden = false; document.getElementById("idade-voltar").focus();
+      });
+      document.getElementById("idade-voltar").addEventListener("click", function () {
+        tela2.hidden = true; tela1.hidden = false; sim.focus();
+      });
     })();
   </script>
 </body>
