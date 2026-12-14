@@ -85,6 +85,32 @@
       font-size: 1.5rem;
     }
 
+    /* ----- Troca de "aba": bolões x resultados ----- */
+    #secao-resultados { display: none; }
+    body.ver-resultados #secao-resultados { display: block; }
+    body.ver-resultados .pagina > section:not(#secao-resultados) { display: none !important; }
+    body.ver-resultados #aviso-horario { display: none !important; }
+
+    /* ----- Últimos sorteios ----- */
+    .res-sub { color: #5a6674; font-size: .95rem; margin: 2px 0 14px; }
+    .res-grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+    .res-card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.07); border-top: 6px solid var(--c); }
+    .res-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .res-nome { font-weight: bold; font-size: 1.15rem; }
+    .res-conc { font-size: .85rem; color: #5a6674; }
+    .res-selo { font-size: .8rem; font-weight: bold; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+    .res-selo.acum { background: #fde8c8; color: #9a5600; }
+    .res-selo.saiu { background: #d9f2df; color: #1b6b34; }
+    .res-bolas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .res-b { width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: .9rem; }
+    .res-b.trevo { background: #fff; color: var(--c); border: 2px solid var(--c); }
+    .res-b.mes { width: auto; padding: 0 12px; border-radius: 999px; }
+    .res-prox { background: var(--cor-fundo); border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: .95rem; }
+    .res-prox b { display: block; color: var(--cor-principal); font-size: 1.3rem; }
+    .res-indisp { color: #5a6674; font-size: .95rem; padding: 10px 0 4px; }
+    .res-rodape { font-size: .8rem; color: #5a6674; margin-top: 14px; }
+    .res-rodape a { color: var(--cor-principal); }
+
     /* ----- Aviso de maioridade (18+) ----- */
     .idade { position: fixed; inset: 0; z-index: 100; background: rgba(8, 20, 38, 0.78);
       display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
@@ -388,6 +414,7 @@
       <p id="endereco"></p>
       <p id="horario"></p>
       <div class="botoes-topo">
+        <a class="botao" id="link-resultados" href="#resultados" role="button">Resultados</a>
         <a class="botao" id="link-whatsapp" href="#">Falar no WhatsApp</a>
         <a class="botao" id="link-mapa" href="#">Como chegar</a>
         <a class="botao" id="link-instagram" href="#">Instagram</a>
@@ -420,6 +447,13 @@
       <h2>Bolões disponíveis</h2>
       <div class="lista-destaques" id="destaques"></div>
       <p class="atualizado" id="atualizado"></p>
+    </section>
+
+    <section id="secao-resultados">
+      <h2>Últimos sorteios</h2>
+      <p class="res-sub">Confira se acumulou e quanto está em jogo no próximo sorteio.</p>
+      <div class="res-grade" id="res-grade"></div>
+      <p class="res-rodape" id="res-rodape"></p>
     </section>
 
     <section class="caixa" id="secao-caixa">
@@ -1083,6 +1117,204 @@
         document.getElementById("btn-abrir-caixa").hidden = true;
         btnCopiar.hidden = true;
       }
+    })();
+
+    // ----- Últimos sorteios -----
+    // Para cada jogo tenta, na ordem: (1) API da CAIXA, (2) API pública de reserva, (3) planilha de reserva,
+    // (4) o último resultado guardado neste aparelho. Se nada funcionar, o card avisa e manda para o site oficial.
+    (function () {
+      const JOGOS = [
+        { nome: "Mega-Sena",       slug: "megasena",       cor: "#209869", chaves: ["mega-sena", "megasena"] },
+        { nome: "Lotofácil",       slug: "lotofacil",      cor: "#930089", chaves: ["lotofacil"] },
+        { nome: "Quina",           slug: "quina",          cor: "#260085", chaves: ["quina"] },
+        { nome: "Dupla Sena",      slug: "duplasena",      cor: "#a61324", chaves: ["dupla sena", "duplasena"] },
+        { nome: "Dia de Sorte",    slug: "diadesorte",     cor: "#b8860b", chaves: ["dia de sorte", "diadesorte"] },
+        { nome: "Mais Milionária", slug: "maismilionaria", cor: "#1d3b8f", chaves: ["mais milionaria", "maismilionaria"] }
+      ];
+      const FONTES = [
+        function (j) { return "https://servicebus2.caixa.gov.br/portaldeloterias/api/" + j.slug; },
+        function (j) { return "https://loteriascaixa-api.herokuapp.com/api/" + j.slug + "/latest"; }
+      ];
+      const PLANILHA_RESERVA = "https://docs.google.com/spreadsheets/d/1JSgG6sKD68t9PiC2phIT_lFJudFUMZrnQteyczrUqp0/gviz/tq?gid=0";
+      const CACHE = "terraco_resultados_v1";
+      const grade = document.getElementById("res-grade");
+      const rodape = document.getElementById("res-rodape");
+      if (!grade) return;
+
+      const sem = function (t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
+      const dois = function (n) { return String(n).padStart(2, "0"); };
+
+      function dataBR(t) {                                  // aceita dd/mm/aaaa ou aaaa-mm-dd
+        const m = String(t || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/) || String(t || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return null;
+        return String(t).indexOf("/") > -1 ? new Date(+m[3], +m[2] - 1, +m[1]) : new Date(+m[1], +m[2] - 1, +m[3]);
+      }
+      const SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+      function diaCurto(t) {
+        const d = dataBR(t);
+        return d ? SEM[d.getDay()] + ", " + dois(d.getDate()) + "/" + dois(d.getMonth() + 1) : String(t || "");
+      }
+      function dinheiro(v) {                                // número -> "R$ 62 milhões"; texto vindo da planilha passa direto
+        if (typeof v === "string" && isNaN(Number(v.replace(",", ".")))) return v;
+        const n = Number(v);
+        if (!isFinite(n) || n <= 0) return "";
+        const fmt = function (x) { return (Math.round(x * 10) / 10).toString().replace(".", ","); };
+        if (n >= 2e6) return "R$ " + fmt(n / 1e6) + " milhões";
+        if (n >= 1e6) return "R$ " + fmt(n / 1e6) + " milhão";
+        if (n >= 1000) return "R$ " + Math.round(n / 1000) + " mil";
+        return "R$ " + n.toLocaleString("pt-BR");
+      }
+      const lista = function (x) { return Array.isArray(x) ? x.map(String) : String(x || "").split(/[\s,;-]+/).filter(Boolean); };
+
+      // Normaliza as respostas das duas APIs para um formato único
+      function normalizar(j, r) {
+        if (!r || typeof r !== "object") return null;
+        const nums = lista(r.listaDezenas || r.dezenas);
+        if (!nums.length) return null;
+        const acum = r.acumulado != null ? r.acumulado : r.acumulou;
+        return {
+          concurso: r.numero || r.concurso, data: r.dataApuracao || r.data,
+          nums: nums.map(function (n) { return dois(n); }),
+          trevos: lista(r.trevosSorteados || r.trevos),
+          mes: j.slug === "diadesorte" ? String(r.nomeTimeCoracaoMesSorte || r.mesSorte || "") : "",
+          acumulou: acum === true || sem(acum) === "true" || sem(acum) === "sim",
+          proxData: r.dataProximoConcurso, proxValor: r.valorEstimadoProximoConcurso
+        };
+      }
+
+      function buscarJson(url) {
+        const ctl = new AbortController();
+        const t = setTimeout(function () { ctl.abort(); }, 8000);
+        return fetch(url, { signal: ctl.signal, cache: "no-store" })
+          .then(function (resp) { clearTimeout(t); if (!resp.ok) throw new Error("HTTP " + resp.status); return resp.json(); })
+          .catch(function (e) { clearTimeout(t); throw e; });
+      }
+      async function viaApi(j) {
+        for (const montar of FONTES) {
+          try { const r = normalizar(j, await buscarJson(montar(j))); if (r) return r; } catch (e) {}
+        }
+        return null;
+      }
+
+      // Planilha de reserva (colunas: jogo, concurso, data, numeros, extras, acumulou, proximo_data, proximo_valor)
+      function buscarReserva() {
+        return new Promise(function (resolve) {
+          const nome = "__resReserva" + Date.now();
+          const sc = document.createElement("script");
+          const fim = function (v) { clearTimeout(tt); delete window[nome]; sc.remove(); resolve(v); };
+          const tt = setTimeout(function () { fim({}); }, 12000);
+          window[nome] = function (resp) {
+            const out = {};
+            try {
+              if (resp && resp.status === "ok") {
+                resp.table.rows.forEach(function (r) {
+                  const c = function (i) { const x = r.c && r.c[i]; return x ? (x.f != null ? String(x.f) : (x.v != null ? String(x.v) : "")) : ""; };
+                  const chave = sem(c(0));
+                  const j = JOGOS.find(function (g) { return g.chaves.indexOf(chave) > -1; });
+                  if (!j || !c(3)) return;
+                  const extras = c(4);
+                  const ehMes = j.slug === "diadesorte";
+                  out[j.slug] = {
+                    concurso: c(1), data: c(2), nums: lista(c(3)).map(function (n) { return dois(n); }),
+                    trevos: ehMes ? [] : lista(extras), mes: ehMes ? extras : "",
+                    acumulou: ["sim", "s", "true", "acumulou"].indexOf(sem(c(5))) > -1,
+                    proxData: c(6), proxValor: c(7)
+                  };
+                });
+              }
+            } catch (e) {}
+            fim(out);
+          };
+          sc.onerror = function () { fim({}); };
+          sc.src = PLANILHA_RESERVA + "&headers=1&tqx=responseHandler:" + nome + "&_=" + Date.now();
+          document.head.appendChild(sc);
+        });
+      }
+
+      function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+      function desenhar(j, r) {
+        const card = el("article", "res-card"); card.style.setProperty("--c", j.cor);
+        const topo = el("div", "res-topo"); topo.appendChild(el("span", "res-nome", j.nome));
+        if (r) topo.appendChild(el("span", "res-selo " + (r.acumulou ? "acum" : "saiu"), r.acumulou ? "Acumulou" : "Teve ganhador"));
+        card.appendChild(topo);
+        if (!r) {
+          card.appendChild(el("p", "res-indisp", "Resultado indisponível no momento. Confira no site oficial da CAIXA."));
+          return card;
+        }
+        const d = dataBR(r.data);
+        card.appendChild(el("div", "res-conc", "Concurso " + r.concurso + (d ? " · " + dois(d.getDate()) + "/" + dois(d.getMonth() + 1) : "")));
+        const bolas = el("div", "res-bolas");
+        r.nums.forEach(function (n) { bolas.appendChild(el("span", "res-b", n)); });
+        (r.trevos || []).forEach(function (n) { const b = el("span", "res-b trevo", n); b.title = "Trevo"; bolas.appendChild(b); });
+        if (r.mes) bolas.appendChild(el("span", "res-b mes", r.mes));
+        card.appendChild(bolas);
+        const v = dinheiro(r.proxValor);
+        if (r.proxData || v) {
+          const prox = el("div", "res-prox", "Próximo sorteio" + (r.proxData ? " · " + diaCurto(r.proxData) : ""));
+          if (v) prox.appendChild(el("b", null, v));
+          card.appendChild(prox);
+        }
+        return card;
+      }
+
+      let guardado = {};
+      try { guardado = JSON.parse(localStorage.getItem(CACHE) || "{}") || {}; } catch (e) {}
+      let reserva = null;
+
+      async function atualizar() {
+        const achados = {};
+        const faltando = [];
+        await Promise.all(JOGOS.map(async function (j) {
+          const r = await viaApi(j);
+          if (r) achados[j.slug] = r; else faltando.push(j);
+        }));
+        if (faltando.length) {
+          reserva = await buscarReserva();
+          faltando.forEach(function (j) { if (reserva[j.slug]) achados[j.slug] = reserva[j.slug]; });
+        }
+        let algum = false;
+        JOGOS.forEach(function (j) {
+          if (achados[j.slug]) { guardado[j.slug] = achados[j.slug]; algum = true; }
+        });
+        try { localStorage.setItem(CACHE, JSON.stringify(guardado)); } catch (e) {}
+        grade.textContent = "";
+        JOGOS.forEach(function (j) { grade.appendChild(desenhar(j, guardado[j.slug] || null)); });
+        rodape.textContent = "";
+        rodape.appendChild(document.createTextNode("Resultados e prêmios estimados conforme divulgação da CAIXA. Confira sempre o resultado oficial."));
+        if (algum) {
+          const agora = new Date();
+          rodape.appendChild(document.createTextNode(" Atualizado às " + dois(agora.getHours()) + ":" + dois(agora.getMinutes()) + "."));
+        }
+        if (!MODO_TABLET) {
+          rodape.appendChild(document.createTextNode(" "));
+          const a = el("a", null, "Ver no site da CAIXA");
+          a.href = "https://loterias.caixa.gov.br/Paginas/default.aspx"; a.target = "_blank"; a.rel = "noopener noreferrer";
+          rodape.appendChild(a);
+        }
+      }
+      atualizar();
+      setInterval(atualizar, 30 * 60 * 1000);
+    })();
+
+    // ----- Aba "Resultados" (botão no topo troca entre bolões e resultados) -----
+    (function () {
+      const btn = document.getElementById("link-resultados");
+      function aplicar() {
+        const ver = location.hash === "#resultados";
+        document.body.classList.toggle("ver-resultados", ver);
+        btn.textContent = ver ? "Bolões" : "Resultados";
+        btn.setAttribute("href", ver ? "#" : "#resultados");
+        window.scrollTo(0, 0);
+      }
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        const ver = !document.body.classList.contains("ver-resultados");
+        if (history.pushState) { history.pushState(null, "", ver ? "#resultados" : location.pathname + location.search); aplicar(); }
+        else { location.hash = ver ? "#resultados" : ""; }
+      });
+      window.addEventListener("popstate", aplicar);
+      window.addEventListener("hashchange", aplicar);
+      aplicar();
     })();
 
     // ----- Aviso de maioridade (18+) -----
